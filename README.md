@@ -111,6 +111,10 @@ Serves `dist/` on `http://localhost:4173`.
   Anthropic API. Because the call is made from the page, the key is visible to the page: that
   is the trade-off of bringing your own key, so use a personal key on a personal machine and
   press *Forget key* when you are done.
+  **Not verified with a real key:** this provider is tested only against a stubbed `fetch`
+  (`src/compile/providers/anthropic.test.ts`). No request has been sent to the live Anthropic
+  API from this project, so treat the online path as untested in production. The offline path
+  is the one covered by the Playwright suite and by the walkthrough of the public URL.
 
 Whichever provider is selected, nothing calls it while a card runs or when you edit a script
 by hand: the runtime executes only the stored script with the project's own interpreter, and
