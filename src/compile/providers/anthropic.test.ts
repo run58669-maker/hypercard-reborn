@@ -86,6 +86,8 @@ describe('createAnthropicProvider', () => {
     const body = JSON.parse(rawBody) as Record<string, unknown>
     expect(body['model']).toBe(MODEL)
     expect(body['max_tokens']).toBe(MAX_TOKENS)
+    // Thinking is left at the model default and shares this cap with the script.
+    expect(body['max_tokens']).toBe(8192)
     expect(body['messages']).toEqual([
       {
         role: 'user',

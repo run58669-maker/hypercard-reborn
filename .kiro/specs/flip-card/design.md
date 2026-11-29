@@ -644,7 +644,11 @@ so the UI is identical for both providers (same spinner, same disabled Save).
   The browser flag is required by the SDK because the call leaves the key visible to
   the page; that is the explicit BYOK trade-off, documented in the README.
 - Request: `client.messages.create` on model `claude-haiku-5-5` with
-  - `max_tokens: 2048` (the largest bundled example is under 300 tokens; scripts are small),
+  - `max_tokens: 8192`. The largest bundled example is under 300 tokens, but thinking is left at
+    the model default (below), and on `claude-haiku-5-5` the default is adaptive thinking whose
+    tokens count toward `max_tokens`; the cap covers thinking plus the script. It was 2048 until
+    2026-11-29, a figure sized for the script alone. Neither value has been measured against the
+    live API (README, "Compile providers").
   - structured output via `output_config.format` (`zodOutputFormat` of `z.object({ script: z.string() })`),
     so there is no fence-stripping and no prose to trim; the text block is decoded with that
     format object's own `parse(text)` after the `stop_reason` checks below. (Task 8.3 note:

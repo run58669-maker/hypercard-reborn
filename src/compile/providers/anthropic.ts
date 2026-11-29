@@ -16,7 +16,10 @@ import { MissingKey, ProviderError, type CompileContext, type CompileProvider } 
 
 export const API_KEY_STORAGE_KEY = 'hcr.anthropicApiKey'
 export const MODEL = 'claude-haiku-5-5'
-export const MAX_TOKENS = 2048
+// The request leaves `thinking` at the model default, and on this model the
+// default is adaptive thinking whose tokens count toward `max_tokens`. The cap
+// covers thinking plus the script (design.md §6.4).
+export const MAX_TOKENS = 8192
 export const TIMEOUT_MS = 30_000
 
 const OUTPUT_FORMAT = zodOutputFormat(z.object({ script: z.string() }))
