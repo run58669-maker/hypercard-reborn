@@ -445,7 +445,9 @@ adds keyboard access (requirement 5) and is executed from the spec view like 1.1
     - `openCardStore` catches the write it makes when it seeds and opens over the bundled cards in memory.
     - Done when: a store test over a storage whose `setItem` throws, with the key missing and with an invalid value under it, shows the six bundled cards from `getCards()`, the stored value untouched, a Commit refused with `reason: 'storage'` and the cards unchanged, and, once `setItem` works again, the next change stored whole. `npm run lint`, `npm run typecheck` and `npm test` pass.
     - _Requirements: 9.1_
-  - [ ] 20.2 A `localStorage` that cannot be read is a storage that refuses writes
+  - [x] 20.2 A `localStorage` that cannot be read is a storage that refuses writes
+    - Written by Claude (Fable 5.2), not run in Kiro (2026-11-30). Found by loading the public page with the `localStorage` getter replaced by one that throws `SecurityError`: the page stayed empty. The settings panel gets the same storage, so its two keys read as unset and its writes throw, as they already do with a full quota (`design.md` §3.1, not covered).
+    - Files: `src/store/persistence.ts`, `src/store/index.ts`, `src/main.ts`, `src/store/persistence.test.ts`.
     - `browserStorage` in `src/store/persistence.ts`, used by `main.ts` for the store and for the app shell (`design.md` §3.1).
     - Done when: a unit test shows `browserStorage` returning the very object the getter returns, and, for a getter that throws, a storage whose `getItem` returns `null`, whose `setItem` throws and whose `removeItem` returns; `openCardStore` over that storage shows the bundled cards and refuses a Commit with `reason: 'storage'`. `main.ts` reads `localStorage` only through `browserStorage`.
     - _Requirements: 9.2_

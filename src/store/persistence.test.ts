@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXAMPLES } from '../examples'
 import { openCardStore } from './cardStore'
-import { CARDS_KEY, isCard, loadCards, saveCards, type StorageLike } from './persistence'
+import { CARDS_KEY, browserStorage, isCard, loadCards, saveCards, type StorageLike } from './persistence'
 import { seedCards } from './seed'
 
 const NOW = new Date('2026-11-01T15:04:00.000Z')
@@ -153,6 +153,31 @@ describe('openCardStore', () => {
       removeItem: () => undefined,
     }
     expect(loadCards(storage)).toBeNull()
+  })
+})
+
+// Task 20.2, requirement 9.2.
+describe('browserStorage', () => {
+  it('returns the very storage the getter returns', () => {
+    const storage = fakeStorage()
+    expect(browserStorage(() => storage)).toBe(storage)
+  })
+
+  it('gives a storage that holds nothing and refuses every write when the getter throws', () => {
+    const storage = browserStorage(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+    expect(storage.getItem(CARDS_KEY)).toBeNull()
+    expect(() => {
+      storage.setItem(CARDS_KEY, '[]')
+    }).toThrow('storage is unavailable')
+    expect(storage.removeItem(CARDS_KEY)).toBeUndefined()
+    expect(storage.getItem(CARDS_KEY)).toBeNull()
+
+    const store = openCardStore({ storage, now: () => NOW })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    expect(store.commitScript('hello', '', { kind: 'edited', at: NOW.toISOString() })).toMatchObject({ ok: false, reason: 'storage' })
+    expect(store.getCards()).toEqual(seedCards(NOW))
   })
 })
 
