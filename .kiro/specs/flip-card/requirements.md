@@ -125,3 +125,15 @@ A write is **refused** below when `localStorage.setItem` throws for the cards ke
 3. WHEN the description of a Save is reported as not saved, THE system SHALL show `The description was not saved: the browser's storage is full or unavailable. Nothing was compiled, and your text is kept here.` in the description panel, SHALL keep the description as typed and SHALL NOT call the compile provider. WHEN the description was stored and the script compiled from it is reported as not saved, THE system SHALL show `The compiled script was not saved: the browser's storage is full or unavailable. The previous script is still running.` there.
 4. WHEN a Reset is reported as not saved, THE system SHALL show `The cards were not reset: the browser's storage is full or unavailable.` beside the Reset button.
 5. IF a script is committed on a card, or the stack is reset, after a Save of that card started compiling and before the compile answers, THEN THE system SHALL NOT store the script that Save compiled, SHALL leave the script committed or restored in the meantime stored and running, and SHALL show `The card changed while this description was compiling, so the compiled script was not stored. Press Save to compile it again.` in the description panel.
+
+## Requirement 9: The first screen shows whatever the browser's storage does
+
+**User story:** As a visitor who opens the page for the first time, I want the stack to appear even when my browser gives the page no working storage, so that I am not left in front of an empty page.
+
+Added 2026-11-30. Requirement 8 left the write made at page load uncovered. Measured on the public page that day with the page's storage tampered with before load: with `localStorage.setItem` throwing, and with reading `window.localStorage` throwing, the page stayed empty and logged an uncaught error; with `[]` stored under the cards key, the page showed a shell with no card. Tasks 20.x implement it.
+
+### Acceptance criteria
+
+1. IF the write that stores the bundled cards at page load is refused, THEN THE system SHALL show card 1 of the bundled cards and SHALL log no error. A Commit, a Save or a Reset made afterwards is covered by requirement 8.
+2. IF reading `window.localStorage` throws at page load, THEN THE system SHALL behave as it does with a storage that holds nothing and refuses every write: it SHALL show card 1 of the bundled cards, SHALL log no error, and a Commit made afterwards SHALL be reported as not saved (requirement 8.2).
+3. IF the cards key holds an array without any card, THEN THE system SHALL treat it as invalid: it SHALL store the bundled cards over it and show card 1.

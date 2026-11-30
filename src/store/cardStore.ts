@@ -115,6 +115,8 @@ export interface OpenCardStoreOptions {
 /**
  * The app's store: loads `hcr.cards.v1`, seeds from the bundled examples when
  * the key is missing or invalid (and overwrites it), and persists every change.
+ * When the seeding write is refused the store still opens, over the bundled
+ * cards in memory (design.md §3.1, requirement 9.1).
  */
 export function openCardStore(options: OpenCardStoreOptions): CardStore {
   const now = options.now ?? (() => new Date())
@@ -122,7 +124,11 @@ export function openCardStore(options: OpenCardStoreOptions): CardStore {
   let initial = loadCards(options.storage)
   if (initial === null) {
     initial = seed()
-    saveCards(options.storage, initial)
+    try {
+      saveCards(options.storage, initial)
+    } catch {
+      // Storage holds no valid cards, so the next load seeds again.
+    }
   }
   return createCardStore({
     initial,

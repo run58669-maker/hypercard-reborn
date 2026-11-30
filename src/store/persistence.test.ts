@@ -115,6 +115,35 @@ describe('openCardStore', () => {
     expect(loadCards(storage)).toEqual(again.getCards())
   })
 
+  // Task 20.1, requirement 9.1: a refused seeding write does not stop the store from opening.
+  it.each([
+    ['nothing', undefined],
+    ['an invalid value', '{nope'],
+  ])('opens over the bundled cards when the seeding write is refused and storage holds %s', (_label, raw) => {
+    const inner = fakeStorage(raw === undefined ? {} : { [CARDS_KEY]: raw })
+    let refusing = true
+    const storage: StorageLike = {
+      getItem: (key) => inner.getItem(key),
+      setItem: (key, value) => {
+        if (refusing) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+        inner.setItem(key, value)
+      },
+      removeItem: (key) => {
+        inner.removeItem(key)
+      },
+    }
+    const store = openCardStore({ storage, now: () => NOW })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    expect(inner.map.get(CARDS_KEY)).toBe(raw)
+    // A later change is refused on its own merit and leaves the cards as they were.
+    expect(store.commitScript('hello', '', { kind: 'edited', at: NOW.toISOString() })).toMatchObject({ ok: false, reason: 'storage' })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    // Once storage takes writes again, the next change stores the whole stack.
+    refusing = false
+    expect(store.saveDescription('hello', 'room again')).toEqual({ ok: true })
+    expect(loadCards(inner)).toEqual(store.getCards())
+  })
+
   it('treats a throwing storage as empty', () => {
     const storage: StorageLike = {
       getItem: () => {

@@ -154,9 +154,29 @@ look at what was thrown: any failure of the write is "not saved". Before this, `
 changed the array and then called `persist`, so the exception left the page showing and
 running a script that storage did not hold. The texts the three callers show are in §9.
 
-Not covered: the write `openCardStore` makes when it seeds an empty or invalid key at
-page load, and the settings panel's own keys (`hcr.compileProvider`,
-`hcr.anthropicApiKey`), which do not go through the store.
+**Page load (requirement 9).** Three things can go wrong before the first card shows.
+
+- The seeding write is refused. `openCardStore` catches it and opens the store over the
+  bundled cards in memory. Storage then holds no cards, or the invalid value it held;
+  either way the next load seeds again, so memory and what a reload would show agree.
+  Every later change goes through `persist` as before and is refused or stored on its
+  own merit.
+- Reading `window.localStorage` throws (a browser that blocks storage for the page
+  raises `SecurityError` from the getter). `main.ts` does not touch the property
+  directly; it calls `browserStorage(() => localStorage)` from `persistence.ts`, which
+  returns the real object, or, when the getter throws, a `StorageLike` whose `getItem`
+  returns `null`, whose `setItem` throws and whose `removeItem` does nothing. The page
+  then behaves exactly as in the first case. An in-memory storage that accepts writes
+  was considered and rejected: a Commit would be shown as stored and a reload would
+  take it away, which is what requirement 8 forbids.
+- The key holds `[]`. `isCardArray` requires at least one card, so `loadCards` returns
+  `null` and the stack is seeded. A stack with no card has no card 1 to show.
+
+Not covered: the settings panel's own keys (`hcr.compileProvider`,
+`hcr.anthropicApiKey`), which do not go through the store; with a storage that refuses
+writes, changing the provider or saving a key throws from the click handler. The
+Anthropic provider reads `globalThis.localStorage` when it compiles, outside
+`browserStorage`.
 
 ### 3.2 Seeded cards
 

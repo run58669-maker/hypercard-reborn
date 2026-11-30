@@ -437,3 +437,22 @@ adds keyboard access (requirement 5) and is executed from the spec view like 1.1
     - Task 18.1's note says the navigation cases of `navLoop.repro.test.ts` are kept "for 18.2"; `design.md` §4.4 says the first draft let through a tree "about 2,000 levels deep". Check both against the code and correct them.
     - Done when: both sentences agree with the task list and with a measurement.
     - _Requirements: 7.4_
+
+- [ ] 20. The first screen without working storage
+  - [x] 20.1 A refused seeding write does not stop the store from opening
+    - Written by Claude (Fable 5.2), not run in Kiro (2026-11-30). Requirement 9 and the "Page load" paragraphs of `design.md` §3.1 were written first. Found by loading the public page with `Storage.prototype.setItem` replaced by a function that throws: the page stayed empty and logged `QuotaExceededError` as an uncaught error. Taking the `try` out of `openCardStore` fails both rows of the new test.
+    - Files: `src/store/cardStore.ts`, `src/store/persistence.test.ts`, `requirements.md` (requirement 9), `design.md` (§3.1).
+    - `openCardStore` catches the write it makes when it seeds and opens over the bundled cards in memory.
+    - Done when: a store test over a storage whose `setItem` throws, with the key missing and with an invalid value under it, shows the six bundled cards from `getCards()`, the stored value untouched, a Commit refused with `reason: 'storage'` and the cards unchanged, and, once `setItem` works again, the next change stored whole. `npm run lint`, `npm run typecheck` and `npm test` pass.
+    - _Requirements: 9.1_
+  - [ ] 20.2 A `localStorage` that cannot be read is a storage that refuses writes
+    - `browserStorage` in `src/store/persistence.ts`, used by `main.ts` for the store and for the app shell (`design.md` §3.1).
+    - Done when: a unit test shows `browserStorage` returning the very object the getter returns, and, for a getter that throws, a storage whose `getItem` returns `null`, whose `setItem` throws and whose `removeItem` returns; `openCardStore` over that storage shows the bundled cards and refuses a Commit with `reason: 'storage'`. `main.ts` reads `localStorage` only through `browserStorage`.
+    - _Requirements: 9.2_
+  - [ ] 20.3 An empty array under the cards key is invalid
+    - `isCardArray` in `src/store/persistence.ts` requires at least one card.
+    - Done when: the table test `re-seeds and overwrites when the key holds %s` has a row for `[]`, and `loadCards` returns `null` for it.
+    - _Requirements: 9.3_
+  - [ ] 20.4 The three cases on the real page
+    - `e2e/storage.spec.ts`: an init script makes `setItem` throw, makes the `localStorage` getter throw, or stores `[]`; each test expects `Card 1 of 6`, the greeting of card 1 and no logged error. For the first two, a Commit shows the not-saved message of requirement 8.2. `docs/traceability.md` gets the rows for requirement 9.
+    - _Requirements: 9.1, 9.2, 9.3_
