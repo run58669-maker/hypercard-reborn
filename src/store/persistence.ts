@@ -13,6 +13,26 @@ export interface StorageLike {
   removeItem(key: string): void
 }
 
+/**
+ * The storage `get` returns, or, when `get` throws, a storage that holds
+ * nothing and refuses every write. A browser that blocks storage for the page
+ * throws from the `localStorage` getter itself; the page then runs as it does
+ * with a full quota (design.md §3.1, requirement 9.2).
+ */
+export function browserStorage(get: () => StorageLike): StorageLike {
+  try {
+    return get()
+  } catch {
+    return {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('storage is unavailable')
+      },
+      removeItem: () => undefined,
+    }
+  }
+}
+
 /** The stored cards, or `null` when the key is missing or does not pass the schema check. */
 export function loadCards(storage: StorageLike): readonly Card[] | null {
   let raw: string | null
@@ -92,6 +112,7 @@ export function isCard(value: unknown): value is Card {
   )
 }
 
+/** At least one card: a stack with no card has no card 1 to show (requirement 9.3). */
 export function isCardArray(value: unknown): value is Card[] {
-  return Array.isArray(value) && value.every(isCard)
+  return Array.isArray(value) && value.length > 0 && value.every(isCard)
 }

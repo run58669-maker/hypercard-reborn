@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXAMPLES } from '../examples'
 import { openCardStore } from './cardStore'
-import { CARDS_KEY, isCard, loadCards, saveCards, type StorageLike } from './persistence'
+import { CARDS_KEY, browserStorage, isCard, loadCards, saveCards, type StorageLike } from './persistence'
 import { seedCards } from './seed'
 
 const NOW = new Date('2026-11-01T15:04:00.000Z')
@@ -56,6 +56,8 @@ describe('openCardStore', () => {
   it.each([
     ['not JSON', '{nope'],
     ['not an array', '{"a":1}'],
+    // Task 20.3, requirement 9.3.
+    ['an array with no card', '[]'],
     ['an array of non-cards', '[{"id":"x"}]'],
     ['a card with a non-string script', JSON.stringify([{ ...seedCards(NOW)[0], script: 42 }])],
     ['a card with a bad origin', JSON.stringify([{ ...seedCards(NOW)[0], scriptOrigin: { kind: 'magic' } }])],
@@ -115,6 +117,35 @@ describe('openCardStore', () => {
     expect(loadCards(storage)).toEqual(again.getCards())
   })
 
+  // Task 20.1, requirement 9.1: a refused seeding write does not stop the store from opening.
+  it.each([
+    ['nothing', undefined],
+    ['an invalid value', '{nope'],
+  ])('opens over the bundled cards when the seeding write is refused and storage holds %s', (_label, raw) => {
+    const inner = fakeStorage(raw === undefined ? {} : { [CARDS_KEY]: raw })
+    let refusing = true
+    const storage: StorageLike = {
+      getItem: (key) => inner.getItem(key),
+      setItem: (key, value) => {
+        if (refusing) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+        inner.setItem(key, value)
+      },
+      removeItem: (key) => {
+        inner.removeItem(key)
+      },
+    }
+    const store = openCardStore({ storage, now: () => NOW })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    expect(inner.map.get(CARDS_KEY)).toBe(raw)
+    // A later change is refused on its own merit and leaves the cards as they were.
+    expect(store.commitScript('hello', '', { kind: 'edited', at: NOW.toISOString() })).toMatchObject({ ok: false, reason: 'storage' })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    // Once storage takes writes again, the next change stores the whole stack.
+    refusing = false
+    expect(store.saveDescription('hello', 'room again')).toEqual({ ok: true })
+    expect(loadCards(inner)).toEqual(store.getCards())
+  })
+
   it('treats a throwing storage as empty', () => {
     const storage: StorageLike = {
       getItem: () => {
@@ -124,6 +155,31 @@ describe('openCardStore', () => {
       removeItem: () => undefined,
     }
     expect(loadCards(storage)).toBeNull()
+  })
+})
+
+// Task 20.2, requirement 9.2.
+describe('browserStorage', () => {
+  it('returns the very storage the getter returns', () => {
+    const storage = fakeStorage()
+    expect(browserStorage(() => storage)).toBe(storage)
+  })
+
+  it('gives a storage that holds nothing and refuses every write when the getter throws', () => {
+    const storage = browserStorage(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+    expect(storage.getItem(CARDS_KEY)).toBeNull()
+    expect(() => {
+      storage.setItem(CARDS_KEY, '[]')
+    }).toThrow('storage is unavailable')
+    expect(storage.removeItem(CARDS_KEY)).toBeUndefined()
+    expect(storage.getItem(CARDS_KEY)).toBeNull()
+
+    const store = openCardStore({ storage, now: () => NOW })
+    expect(store.getCards()).toEqual(seedCards(NOW))
+    expect(store.commitScript('hello', '', { kind: 'edited', at: NOW.toISOString() })).toMatchObject({ ok: false, reason: 'storage' })
+    expect(store.getCards()).toEqual(seedCards(NOW))
   })
 })
 
