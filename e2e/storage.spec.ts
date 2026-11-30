@@ -4,6 +4,9 @@ import { expect, test, type Page } from '@playwright/test'
 // for real, so the write the store makes is refused by localStorage itself.
 // Task 19.2: the hash the compile service waits for is held back, so a Commit
 // can be made while a Save is still compiling.
+// Requirement 9, task 20.4: the page is loaded with a storage that refuses
+// every write, with a localStorage that cannot be read at all, and with an
+// empty array under the cards key. Each time the first card must be there.
 // Each test also checks that the page logged no error.
 
 const HELLO = 'on openCard\n  put "Hello, world!" into field "greeting"\nend openCard\n'
@@ -36,6 +39,33 @@ async function open(page: Page): Promise<string[]> {
   await expect(page.getByTestId('card-position')).toHaveText('Card 1 of 6')
   await expect(page.getByTestId('field-greeting')).toHaveValue('Hello, world!')
   return errors
+}
+
+/** Collects what the page logs as an error, without touching storage. */
+function watch(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  return errors
+}
+
+async function expectFirstCard(page: Page): Promise<void> {
+  await expect(page.getByTestId('card-position')).toHaveText('Card 1 of 6')
+  await expect(page.getByTestId('field-greeting')).toHaveValue('Hello, world!')
+}
+
+/** A Commit on a page whose storage takes no write: the message of requirement 8.2, the draft kept. */
+async function expectCommitRefused(page: Page): Promise<void> {
+  await flipTo(page, 'back')
+  await page.getByTestId('script-editor').fill(EDITED)
+  await page.getByTestId('commit-script').click()
+  await expect(page.getByTestId('commit-error')).toHaveText(COMMIT_NOT_SAVED)
+  await expect(page.getByTestId('script-editor')).toHaveValue(EDITED)
+  await expect(page.getByTestId('stored-script')).toHaveText(HELLO)
+  await flipTo(page, 'front')
+  await expect(page.getByTestId('field-greeting')).toHaveValue('Hello, world!')
 }
 
 async function flipTo(page: Page, face: 'front' | 'back'): Promise<void> {
@@ -119,6 +149,48 @@ test('with the browser storage full, a Commit and a Save say they were not saved
   await page.reload()
   await expect(page.getByTestId('field-greeting')).toHaveValue('Hello from a browser with no room left, Kiro!')
 
+  expect(errors).toEqual([])
+})
+
+test('on a first visit where storage refuses every write, the first card opens and a Commit says it was not saved', async ({ page }) => {
+  const errors = watch(page)
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    }
+  })
+  await page.goto('/')
+  await expectFirstCard(page)
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await expectCommitRefused(page)
+  expect(errors).toEqual([])
+})
+
+test('where localStorage cannot be read at all, the first card opens and a Commit says it was not saved', async ({ page }) => {
+  const errors = watch(page)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+  })
+  await page.goto('/')
+  await expectFirstCard(page)
+  await expectCommitRefused(page)
+  expect(errors).toEqual([])
+})
+
+test('an empty array stored under the cards key is replaced by the bundled cards', async ({ page }) => {
+  const errors = watch(page)
+  await page.addInitScript(() => {
+    if (localStorage.getItem('hcr.cards.v1') === null) localStorage.setItem('hcr.cards.v1', '[]')
+  })
+  await page.goto('/')
+  await expectFirstCard(page)
+  const stored = await page.evaluate(() => (JSON.parse(localStorage.getItem('hcr.cards.v1') ?? '[]') as unknown[]).length)
+  expect(stored).toBe(6)
   expect(errors).toEqual([])
 })
 
