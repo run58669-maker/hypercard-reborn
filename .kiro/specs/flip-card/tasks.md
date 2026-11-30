@@ -451,7 +451,9 @@ adds keyboard access (requirement 5) and is executed from the spec view like 1.1
     - `browserStorage` in `src/store/persistence.ts`, used by `main.ts` for the store and for the app shell (`design.md` §3.1).
     - Done when: a unit test shows `browserStorage` returning the very object the getter returns, and, for a getter that throws, a storage whose `getItem` returns `null`, whose `setItem` throws and whose `removeItem` returns; `openCardStore` over that storage shows the bundled cards and refuses a Commit with `reason: 'storage'`. `main.ts` reads `localStorage` only through `browserStorage`.
     - _Requirements: 9.2_
-  - [ ] 20.3 An empty array under the cards key is invalid
+  - [x] 20.3 An empty array under the cards key is invalid
+    - Written by Claude (Fable 5.2), not run in Kiro (2026-11-30). Found by loading the public page with `[]` stored under `hcr.cards.v1`: the shell showed and no card did. The page itself never writes `[]`; the value has to come from outside it.
+    - Files: `src/store/persistence.ts`, `src/store/persistence.test.ts`.
     - `isCardArray` in `src/store/persistence.ts` requires at least one card.
     - Done when: the table test `re-seeds and overwrites when the key holds %s` has a row for `[]`, and `loadCards` returns `null` for it.
     - _Requirements: 9.3_

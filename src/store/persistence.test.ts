@@ -56,6 +56,8 @@ describe('openCardStore', () => {
   it.each([
     ['not JSON', '{nope'],
     ['not an array', '{"a":1}'],
+    // Task 20.3, requirement 9.3.
+    ['an array with no card', '[]'],
     ['an array of non-cards', '[{"id":"x"}]'],
     ['a card with a non-string script', JSON.stringify([{ ...seedCards(NOW)[0], script: 42 }])],
     ['a card with a bad origin', JSON.stringify([{ ...seedCards(NOW)[0], scriptOrigin: { kind: 'magic' } }])],

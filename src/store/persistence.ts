@@ -112,6 +112,7 @@ export function isCard(value: unknown): value is Card {
   )
 }
 
+/** At least one card: a stack with no card has no card 1 to show (requirement 9.3). */
 export function isCardArray(value: unknown): value is Card[] {
-  return Array.isArray(value) && value.every(isCard)
+  return Array.isArray(value) && value.length > 0 && value.every(isCard)
 }
